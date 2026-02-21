@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FBR Invoice Integration System</title>
+  <meta name="description"
+    content="Professional FBR invoice generation and integration platform for seamless tax compliance">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <rect width="40" height="40" rx="8" fill="url(#gradient1)" />
+          <path d="M12 20L18 26L28 14" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <defs>
+            <linearGradient id="gradient1" x1="0" y1="0" x2="40" y2="40">
+              <stop offset="0%" style="stop-color:#6366f1" />
+              <stop offset="100%" style="stop-color:#8b5cf6" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <h1>FBR Invoice System</h1>
+      </div>
+      <div class="status-badge" id="statusBadge">
+        <span class="status-dot"></span>
+        <span id="statusText">Ready</span>
+      </div>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="tab-navigation">
+      <button class="tab-btn active" data-tab="form">
+        <span>📝</span> New Invoice
+      </button>
+      <button class="tab-btn" data-tab="history">
+        <span>📊</span> History
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Invoice Form -->
+      <form id="invoiceForm" class="invoice-form">
+
+        <!-- Basic Invoice Information -->
+        <section class="form-section">
+          <h2 class="section-title">
+            <span class="section-icon">📄</span>
+            Invoice Information
+          </h2>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="invoiceNumber">Invoice Number <span class="required">*</span></label>
+              <input type="text" id="invoiceNumber" name="invoiceNumber" required readonly
+                title="Auto-generated invoice number" placeholder="Auto-generated">
+            </div>
+            <div class="form-group">
+              <label for="invoiceType">Invoice Type <span class="required">*</span></label>
+              <select id="invoiceType" name="invoiceType" required>
+                <option value="">Select Type</option>
+                <option value="Sale Invoice">Sale Invoice</option>
+                <option value="Debit Note">Debit Note</option>
+                <option value="Credit Note">Credit Note</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="invoiceDate">Invoice Date <span class="required">*</span></label>
+              <input type="date" id="invoiceDate" name="invoiceDate" required>
+            </div>
+            <div class="form-group">
+              <label for="referenceInvoiceNo">Reference Invoice No</label>
+              <input type="text" id="referenceInvoiceNo" name="referenceInvoiceNo" placeholder="Optional">
+            </div>
+            <div class="form-group">
+              <label for="scenarioId">Scenario ID <span class="required">*</span></label>
+              <select id="scenarioId" name="scenarioId" required>
+                <option value="SN001">SN001 - Goods at Standard Rate to Registered Buyers</option>
+                <option value="SN002">SN002 - Goods at Standard Rate to Unregistered Buyers</option>
+                <option value="SN008">SN008 - Sale of 3rd Schedule Goods</option>
+                <option value="SN026">SN026 - Sale to End Consumer by Retailers</option>
+                <option value="SN027">SN027 - Sale to End Consumer by Retailers</option>
+                <option value="SN028">SN028 - Sale to End Consumer by Retailers</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Seller Information -->
+        <section class="form-section">
+          <h2 class="section-title">
+            <span class="section-icon">🏢</span>
+            Seller Information
+          </h2>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="sellerBusinessName">Business Name <span class="required">*</span></label>
+              <input type="text" id="sellerBusinessName" name="sellerBusinessName" required placeholder="Company Name">
+            </div>
+            <div class="form-group">
+              <label for="sellerNTNCNIC">NTN/CNIC <span class="required">*</span></label>
+              <input type="text" id="sellerNTNCNIC" name="sellerNTNCNIC" required placeholder="7 or 13 digits">
+            </div>
+            <div class="form-group">
+              <label for="sellerProvince">Province <span class="required">*</span></label>
+              <select id="sellerProvince" name="sellerProvince" required>
+                <option value="">Select Province</option>
+                <option value="PUNJAB">Punjab</option>
+                <option value="SINDH">Sindh</option>
+                <option value="KHYBER PAKHTUNKHWA">Khyber Pakhtunkhwa</option>
+                <option value="BALOCHISTAN">Balochistan</option>
+                <option value="CAPITAL TERRITORY">Capital Territory</option>
+                <option value="GILGIT BALTISTAN">Gilgit Baltistan</option>
+                <option value="AZAD KASHMIR">Azad Kashmir</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label for="sellerAddress">Address <span class="required">*</span></label>
+              <input type="text" id="sellerAddress" name="sellerAddress" required placeholder="Complete address">
+            </div>
+          </div>
+        </section>
+
+        <!-- Buyer Information -->
+        <section class="form-section">
+          <h2 class="section-title">
+            <span class="section-icon">👤</span>
+            Buyer Information
+          </h2>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="buyerBusinessName">Business Name <span class="required">*</span></label>
+              <input type="text" id="buyerBusinessName" name="buyerBusinessName" required placeholder="Buyer Name">
+            </div>
+            <div class="form-group">
+              <label for="buyerNTNCNIC">NTN/CNIC</label>
+              <input type="text" id="buyerNTNCNIC" name="buyerNTNCNIC" placeholder="Optional - 7 or 13 digits">
+            </div>
+            <div class="form-group">
+              <label for="buyerProvince">Province <span class="required">*</span></label>
+              <select id="buyerProvince" name="buyerProvince" required>
+                <option value="">Select Province</option>
+                <option value="PUNJAB">Punjab</option>
+                <option value="SINDH">Sindh</option>
+                <option value="KHYBER PAKHTUNKHWA">Khyber Pakhtunkhwa</option>
+                <option value="BALOCHISTAN">Balochistan</option>
+                <option value="CAPITAL TERRITORY">Capital Territory</option>
+                <option value="GILGIT BALTISTAN">Gilgit Baltistan</option>
+                <option value="AZAD KASHMIR">Azad Kashmir</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label for="buyerAddress">Address <span class="required">*</span></label>
+              <input type="text" id="buyerAddress" name="buyerAddress" required placeholder="Complete address">
+            </div>
+          </div>
+        </section>
+
+        <!-- Line Items -->
+        <section class="form-section">
+          <div class="section-header">
+            <h2 class="section-title">
+              <span class="section-icon">📦</span>
+              Line Items
+            </h2>
+            <button type="button" class="btn btn-secondary" id="addItemBtn">
+              <span>+</span> Add Item
+            </button>
+          </div>
+
+          <div id="itemsContainer">
+            <!-- Items will be added dynamically -->
+          </div>
+        </section>
+
+
+        <!-- Submit Button -->
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" id="resetBtn">Reset Form</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">
+            <span class="btn-text">Generate FBR Invoice</span>
+            <span class="btn-loader"></span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Response Display -->
+      <div id="responseSection" class="response-section hidden">
+        <h2 class="section-title">Response</h2>
+        <div id="responseContent" class="response-content"></div>
+      </div>
+    </main>
+
+    <!-- History Tab Content -->
+    <div id="historyTab" class="history-tab hidden">
+      <!-- Statistics Cards -->
+      <div class="stats-container">
+        <div class="stat-card">
+          <div class="stat-icon">📈</div>
+          <div class="stat-content">
+            <div class="stat-label">Total Requests</div>
+            <div class="stat-value" id="totalRequests">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">✅</div>
+          <div class="stat-content">
+            <div class="stat-label">Successful</div>
+            <div class="stat-value" id="successfulRequests">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">❌</div>
+          <div class="stat-content">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value" id="failedRequests">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📊</div>
+          <div class="stat-content">
+            <div class="stat-label">Success Rate</div>
+            <div class="stat-value" id="successRate">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search and Filter Section -->
+      <div class="filter-section">
+        <h2 class="section-title">Search & Filter</h2>
+        <div class="filter-grid">
+          <div class="form-group">
+            <label for="searchInvoiceNumber">Invoice Number</label>
+            <input type="text" id="searchInvoiceNumber" placeholder="Search by invoice number">
+          </div>
+          <div class="form-group">
+            <label for="searchBuyerName">Buyer Name</label>
+            <input type="text" id="searchBuyerName" placeholder="Search by buyer name">
+          </div>
+          <div class="form-group">
+            <label for="searchDateFrom">Date From</label>
+            <input type="date" id="searchDateFrom">
+          </div>
+          <div class="form-group">
+            <label for="searchDateTo">Date To</label>
+            <input type="date" id="searchDateTo">
+          </div>
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-secondary" id="clearFiltersBtn">Clear Filters</button>
+          <button type="button" class="btn btn-primary" id="applyFiltersBtn">Apply Filters</button>
+        </div>
+      </div>
+
+      <!-- History Table -->
+      <div class="history-section">
+        <div class="section-header">
+          <h2 class="section-title">Invoice History</h2>
+          <button type="button" class="btn btn-secondary" id="refreshHistoryBtn">
+            <span>🔄</span> Refresh
+          </button>
+        </div>
+
+        <div class="table-container">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Invoice Number</th>
+                <th>Date</th>
+                <th>Buyer Name</th>
+                <th>Items</th>
+                <th>Status</th>
+                <th>FBR Invoice No</th>
+                <th>Timestamp</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr>
+                <td colspan="9" class="text-center">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination">
+          <button type="button" class="btn btn-outline" id="prevPageBtn" disabled>← Previous</button>
+          <span id="pageInfo">Page 1</span>
+          <button type="button" class="btn btn-outline" id="nextPageBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Request Details</h2>
+          <button type="button" class="modal-close" id="closeModal">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody">
+          <!-- Details will be loaded here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>FBR Invoice Integration System &copy; 2024 | Powered by Node.js & Express</p>
+    </footer>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="js/app.js"></script>
+</body>
+
+</html>
