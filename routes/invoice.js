@@ -624,11 +624,66 @@ router.get('/:id/pdf', async (req, res) => {
         const latestResponse = responses && responses.length > 0 ? responses[0] : null;
 
         // Generate PDF
-        pdfService.generateInvoicePDF(invoiceData.request_payload, latestResponse, res);
+        await pdfService.generateInvoicePDF(invoiceData.request_payload, latestResponse, res);
 
     } catch (error) {
         console.error('Error generating PDF:', error);
         res.status(500).send('Error generating PDF');
+    }
+});
+
+/**
+ * GET /api/invoice/sro-items
+ * Get valid SRO items for a given SRO ID from FBR API
+ */
+router.get('/sro-items', async (req, res) => {
+    try {
+        const { sro_id, date } = req.query;
+
+        if (!sro_id) {
+            return res.status(400).json({
+                success: false,
+                message: 'SRO ID is required'
+            });
+        }
+
+        // Get date string (use provided or current)
+        let dateStr = date;
+        if (!dateStr) {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            dateStr = `${year}-${month}-${day}`;
+        }
+
+        // Call FBR SRO Item API
+        const axios = require('axios');
+        const fbrApiUrl = `https://gw.fbr.gov.pk/pdi/v2/SROItem?date=${dateStr}&sro_id=${sro_id}`;
+
+        console.log(`Fetching SRO items from: ${fbrApiUrl}`);
+
+        const response = await axios.get(fbrApiUrl, {
+            timeout: 10000, // 10 seconds timeout
+            headers: {
+                'Authorization': `Bearer ${process.env.FBR_BEARER_TOKEN}`
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: response.data
+        });
+
+    } catch (error) {
+        console.error('Error fetching SRO items from FBR:', error);
+
+        // If FBR API fails, return empty array
+        return res.status(200).json({
+            success: true,
+            data: [],
+            message: 'Could not fetch SRO items from FBR'
+        });
     }
 });
 

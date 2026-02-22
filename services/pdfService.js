@@ -1,6 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
+const QRCode = require('qrcode');
 
 class PDFService {
     /**
@@ -9,7 +10,7 @@ class PDFService {
      * @param {Object} responseData - FBR response data
      * @param {Object} res - Express response object to stream to
      */
-    generateInvoicePDF(invoiceData, responseData, res) {
+    async generateInvoicePDF(invoiceData, responseData, res) {
         try {
             const doc = new PDFDocument({ margin: 50 });
 
@@ -21,17 +22,26 @@ class PDFService {
             // Pipe PDF to response
             doc.pipe(res);
 
+            // 1. Generate QR Code
+            const qrCodeData = responseData?.fbr_invoice_number || invoiceData.invoiceNumber || 'N/A';
+            const qrCodeBuffer = await QRCode.toBuffer(qrCodeData, {
+                errorCorrectionLevel: 'M',
+                type: 'png',
+                margin: 1,
+                width: 72 // 1 inch at 72 DPI
+            });
+
             // 1. Header
-            this.generateHeader(doc, invoiceData);
+            await this.generateHeader(doc, invoiceData);
 
             // 2. Client Info
             this.generateClientInfo(doc, invoiceData, responseData);
 
             // 3. Items Table
-            this.generateInvoiceTable(doc, invoiceData);
+            const finalY = this.generateInvoiceTable(doc, invoiceData);
 
-            // 4. Footer
-            this.generateFooter(doc);
+            // 4. Footer & QR Code
+            this.generateFooter(doc, qrCodeBuffer, finalY);
 
             doc.end();
 
@@ -41,52 +51,95 @@ class PDFService {
         }
     }
 
-    generateHeader(doc, invoiceData) {
+    async generateHeader(doc, invoiceData) {
+        const logoPath = path.join(__dirname, '..', 'assets', 'fbr_logo.png');
+
+        if (fs.existsSync(logoPath)) {
+            doc.image(logoPath, 50, 40, { width: 80 });
+        } else {
+            // Draw FBR Logo Fallback
+            this.drawFBRLogo(doc, 50, 40);
+        }
+
+        const sellerName = invoiceData.sellerBusinessName || invoiceData.seller?.businessName || 'Seller Name';
+        const sellerNTN = invoiceData.sellerntnCnic || invoiceData.seller?.ntnCnic || 'N/A';
+        const sellerAddress = invoiceData.selleraddress || invoiceData.seller?.address || 'Seller Address';
+
         doc
             .fillColor('#444444')
             .fontSize(20)
-            .text('TAX INVOICE', 50, 57)
+            .text('TAX INVOICE', 200, 45, { align: 'right' })
             .fontSize(10)
-            .text(invoiceData.seller?.businessName || 'Seller Name', 200, 50, { align: 'right' })
-            .text(`NTN: ${invoiceData.seller?.ntnCnic || 'N/A'}`, 200, 65, { align: 'right' })
-            .text(invoiceData.seller?.address || 'Seller Address', 200, 80, { align: 'right' })
+            .text(sellerName, 200, 65, { align: 'right' })
+            .text(`NTN: ${sellerNTN}`, 200, 78, { align: 'right' })
+            .text(sellerAddress, 200, 91, { align: 'right', width: 340 })
             .moveDown();
+    }
+
+    drawFBRLogo(doc, x, y) {
+        // Simple representation of FBR Digital Invoicing Logo
+        // 1. Arch and Sun
+        doc.save();
+        doc.translate(x, y);
+
+        // Green Arch
+        doc.lineWidth(2).strokeColor('#008000').moveTo(0, 15).quadraticCurveTo(20, -10, 40, 15).stroke();
+
+        // Yellow Sun
+        doc.circle(20, 0, 4).fillAndStroke('#FFD700', '#FFD700');
+
+        // FBR Text
+        doc.fillColor('#000000').font('Helvetica-Bold').fontSize(14).text('FBR', 5, 5);
+
+        // Blue Box
+        doc.rect(-5, 25, 55, 30).fill('#003399');
+
+        // DIGITAL Text
+        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10).text('DIGITAL', -2, 28);
+
+        // INVOICING SYSTEM Text
+        doc.fontSize(4).text('INVOICING SYSTEM', -2, 42);
+
+        doc.restore();
     }
 
     generateClientInfo(doc, invoiceData, responseData) {
         doc
             .fillColor('#444444')
-            .fontSize(20)
-            .text('Invoice To', 50, 160);
+            .fontSize(16)
+            .text('Invoice To', 50, 135);
 
-        this.generateHr(doc, 185);
+        this.generateHr(doc, 155);
 
-        const customerInformationTop = 200;
+        const customerInformationTop = 165;
+        const buyerName = invoiceData.buyerbusinessName || invoiceData.buyer?.businessName || 'Buyer Name';
+        const buyerNTN = invoiceData.buyerntnCnic || invoiceData.buyer?.ntnCnic || 'N/A';
+        const buyerAddress = invoiceData.buyeraddress || invoiceData.buyer?.address || '';
 
         doc
             .fontSize(10)
             .text('Invoice Number:', 50, customerInformationTop)
             .font('Helvetica-Bold')
-            .text(invoiceData.invoiceNumber, 150, customerInformationTop)
+            .text(invoiceData.invoiceNumber || 'N/A', 150, customerInformationTop)
             .font('Helvetica')
-            .text('Invoice Date:', 50, customerInformationTop + 15)
-            .text(invoiceData.invoiceDate, 150, customerInformationTop + 15)
-            .text('FBR Invoice #:', 50, customerInformationTop + 30)
-            .text(responseData?.fbr_invoice_number || 'Not Generated', 150, customerInformationTop + 30)
+            .text('Invoice Date:', 50, customerInformationTop + 13)
+            .text(invoiceData.invoiceDate || 'N/A', 150, customerInformationTop + 13)
+            .text('FBR Invoice #:', 50, customerInformationTop + 26)
+            .text(responseData?.fbrInvoiceNumber || responseData?.fbr_invoice_number || 'Not Generated', 150, customerInformationTop + 26)
 
             .font('Helvetica-Bold')
-            .text(invoiceData.buyer?.businessName || 'Buyer Name', 300, customerInformationTop)
+            .text(buyerName, 380, customerInformationTop)
             .font('Helvetica')
-            .text(`NTN: ${invoiceData.buyer?.ntnCnic || 'N/A'}`, 300, customerInformationTop + 15)
-            .text(invoiceData.buyer?.address || '', 300, customerInformationTop + 30)
+            .text(`NTN: ${buyerNTN}`, 380, customerInformationTop + 13)
+            .text(buyerAddress, 380, customerInformationTop + 26, { width: 170 })
             .moveDown();
 
-        this.generateHr(doc, 252);
+        this.generateHr(doc, 215);
     }
 
     generateInvoiceTable(doc, invoiceData) {
         let i;
-        const invoiceTableTop = 330;
+        const invoiceTableTop = 240;
         const items = invoiceData.items || [];
 
         doc.font('Helvetica-Bold');
@@ -100,7 +153,7 @@ class PDFService {
             "Rate",
             "Amount"
         );
-        this.generateHr(doc, invoiceTableTop + 20);
+        this.generateHr(doc, invoiceTableTop + 15);
         doc.font('Helvetica');
 
         let position = 0;
@@ -109,25 +162,32 @@ class PDFService {
 
         for (i = 0; i < items.length; i++) {
             const item = items[i];
-            position = invoiceTableTop + (i + 1) * 30;
+            position = invoiceTableTop + (i + 1) * 25;
+
+            // In request_payload, totalValue is the amount. Rate needs to be calculated or taken from taxRate if that's what user meant
+            const itemAmount = parseFloat(item.totalValue || item.amount || 0);
+            const itemQty = parseFloat(item.quantity || 1);
+            const itemRate = item.rate ? parseFloat(item.rate) : (itemAmount / itemQty);
+            const itemTax = parseFloat(item.salesTax || item.taxAmount || 0);
+
             this.generateTableRow(
                 doc,
                 position,
                 i + 1,
-                item.productDescription.substring(0, 30),
-                item.hsCode,
-                item.quantity,
-                parseFloat(item.rate).toFixed(2),
-                parseFloat(item.amount).toFixed(2)
+                (item.productDescription || '').substring(0, 30),
+                item.hsCode || '',
+                itemQty.toFixed(2),
+                itemRate.toFixed(2),
+                itemAmount.toFixed(2)
             );
 
-            this.generateHr(doc, position + 20);
+            this.generateHr(doc, position + 18);
 
-            totalAmount += parseFloat(item.amount || 0);
-            totalTax += parseFloat(item.taxAmount || 0);
+            totalAmount += itemAmount;
+            totalTax += itemTax;
         }
 
-        const subtotalPosition = invoiceTableTop + (i + 1) * 30;
+        const subtotalPosition = invoiceTableTop + (i + 1) * 25;
         this.generateTableRow(
             doc,
             subtotalPosition,
@@ -139,7 +199,7 @@ class PDFService {
             totalAmount.toFixed(2)
         );
 
-        const taxPosition = subtotalPosition + 20;
+        const taxPosition = subtotalPosition + 15;
         this.generateTableRow(
             doc,
             taxPosition,
@@ -151,7 +211,7 @@ class PDFService {
             totalTax.toFixed(2)
         );
 
-        const finalPosition = taxPosition + 25;
+        const finalPosition = taxPosition + 20;
         doc.font('Helvetica-Bold');
         this.generateTableRow(
             doc,
@@ -164,17 +224,17 @@ class PDFService {
             (totalAmount + totalTax).toFixed(2)
         );
         doc.font('Helvetica');
+
+        return finalPosition + 25;
     }
 
-    generateFooter(doc) {
-        doc
-            .fontSize(10)
-            .text(
-                'Payment is due within 15 days. Thank you for your business.',
-                50,
-                780,
-                { align: 'center', width: 500 }
-            );
+    generateFooter(doc, qrCodeBuffer, y) {
+        // QR Code placement (Right after table)
+        if (qrCodeBuffer) {
+            const qrY = Math.min(y + 10, 700); // Ensure it doesn't go off page if table is long
+            doc.image(qrCodeBuffer, 480, qrY, { width: 72, height: 72 }); // 1x1 inch
+            doc.fontSize(8).text('Scan to verify', 480, qrY + 75, { align: 'center', width: 72 });
+        }
     }
 
     generateTableRow(doc, y, item, description, unitCost, quantity, lineTotal, tax) {

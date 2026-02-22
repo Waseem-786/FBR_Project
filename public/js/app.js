@@ -11,6 +11,9 @@ const responseSection = document.getElementById('responseSection');
 const responseContent = document.getElementById('responseContent');
 const statusBadge = document.getElementById('statusBadge');
 const statusText = document.getElementById('statusText');
+const resultModal = document.getElementById('resultModal');
+const resultModalBody = document.getElementById('resultModalBody');
+const closeResultModal = document.getElementById('closeResultModal');
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
@@ -250,11 +253,18 @@ function addLineItem() {
         <input type="text" name="items[${itemCount}][taxClassification]" placeholder="e.g., 0 for zero-rated">
       </div>
       <div class="form-group">
+        <label>SRO Schedule</label>
+        <select name="items[${itemCount}][sroSchedule]" id="sroSchedule_${itemCount}" disabled>
+          <option value="">Select SRO Schedule</option>
+        </select>
+        <small class="help-text" style="color: #6b7280;">Populates for rates other than 18%</small>
+      </div>
+      <div class="form-group">
         <label>SRO Item Serial No</label>
         <select name="items[${itemCount}][sroItemSerialNo]" id="sroItemSerialNo_${itemCount}" disabled>
-          <option value="">Select SRO Item Serial No (if applicable)</option>
+          <option value="">Select SRO Item Serial No</option>
         </select>
-        <small class="help-text" style="color: #6b7280;">Populates automatically for rates other than 18%</small>
+        <small class="help-text" style="color: #6b7280;">Dependent on SRO Schedule selection</small>
       </div>
     </div>
   `;
@@ -447,10 +457,13 @@ function collectFormData(formData) {
     };
 
     // Capture SRO description if a selection is made
-    const sroSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
-    if (sroSelect && sroSelect.value) {
-      const selectedOption = sroSelect.options[sroSelect.selectedIndex];
-      item.sroScheduleNo = selectedOption.dataset.desc || '';
+    const sroScheduleSelect = document.getElementById(`sroSchedule_${itemId}`);
+    const sroItemSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
+
+    if (sroScheduleSelect && sroItemSelect && sroItemSelect.value) {
+      const selectedSchedule = sroScheduleSelect.options[sroScheduleSelect.selectedIndex];
+      item.sroScheduleNo = selectedSchedule.dataset.desc || '';
+      item.sroItemSerialNo = sroItemSelect.options[sroItemSelect.selectedIndex].text || '';
     }
 
     data.items.push(item);
@@ -464,32 +477,66 @@ function collectFormData(formData) {
  * Display API response
  */
 function displayResponse(data, success) {
+  // Show detailed response in the section as before (technical view)
   responseSection.classList.remove('hidden');
   responseContent.className = success ? 'response-content response-success' : 'response-content response-error';
 
-  // Format JSON for display
   const formatted = JSON.stringify(data, null, 2)
     .replace(/"([^"]+)":/g, '<span class="response-key">"$1":</span>')
     .replace(/: "([^"]+)"/g, ': <span class="response-value">"$1"</span>');
 
-  let html = `<pre>${formatted}</pre>`;
+  responseContent.innerHTML = `<pre>${formatted}</pre>`;
 
-  // Add PDF download button if requestId is available
+  // Show simplified user-friendly popup
+  showResultModal(data, success);
+
+  // Scroll to response section
+  responseSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/**
+ * Show simplified result modal
+ */
+function showResultModal(data, success) {
+  const fbrInvoiceNumber = data.data?.fbrInvoiceNumber || data.fbrInvoiceNumber || data.fbr_invoice_number;
   const requestId = data.data?.requestId || data.requestId;
-  if (requestId) {
-    html += `
-      <div style="margin-top: 15px; text-align: right;">
-        <a href="/api/invoice/${requestId}/pdf" target="_blank" class="btn btn-primary">
-          <span>📄</span> Download PDF
-        </a>
+  const message = data.message || (success ? 'Invoice generated successfully' : 'Failed to generate invoice');
+
+  let html = '';
+
+  if (success) {
+    html = `
+      <div class="result-icon success-text text-center">✓</div>
+      <h2 class="result-title success-text">${message}</h2>
+      ${fbrInvoiceNumber ? `
+        <div class="detail-label mt-4">FBR Invoice Number</div>
+        <div class="result-fbr-number">${fbrInvoiceNumber}</div>
+      ` : ''}
+      ${requestId ? `
+        <div class="mt-4">
+          <a href="/api/invoice/${requestId}/pdf" target="_blank" class="btn btn-primary btn-xl">
+            <span>📄</span> Download PDF Invoice
+          </a>
+        </div>
+      ` : ''}
+    `;
+  } else {
+    html = `
+      <div class="result-icon error-text text-center">✕</div>
+      <h2 class="result-title error-text">Generation Error</h2>
+      <div class="detail-item mt-4">
+        <div class="detail-value" style="color: #ef4444;">${data.error || data.message || 'An unexpected error occurred'}</div>
+      </div>
+      <div class="mt-4">
+        <button type="button" class="btn btn-outline" style="width: 100%;" onclick="document.getElementById('resultModal').classList.add('hidden')">
+          Close and Fix
+        </button>
       </div>
     `;
   }
 
-  responseContent.innerHTML = html;
-
-  // Scroll to response
-  responseSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  resultModalBody.innerHTML = html;
+  resultModal.classList.remove('hidden');
 }
 
 /**
@@ -559,14 +606,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (prevPageBtn) prevPageBtn.addEventListener('click', previousPage);
   if (nextPageBtn) nextPageBtn.addEventListener('click', nextPage);
   if (closeModal) closeModal.addEventListener('click', closeDetailModal);
+  if (closeResultModal) closeResultModal.addEventListener('click', () => {
+    resultModal.classList.add('hidden');
+  });
 
   // Close modal on outside click
   const modal = document.getElementById('detailModal');
-  if (modal) {
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeDetailModal();
-    });
-  }
+  const resModal = document.getElementById('resultModal');
+
+  window.addEventListener('click', (e) => {
+    if (e.target === modal) closeDetailModal();
+    if (e.target === resModal) resModal.classList.add('hidden');
+  });
 });
 
 /**
@@ -1261,11 +1312,16 @@ async function fetchTaxRates(transTypeId, itemId) {
         if (rateValue !== 18 && rateId) {
           fetchSroSchedules(rateId, itemId);
         } else {
-          // Reset SRO dropdown if 18% or no selection
-          const sroSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
-          if (sroSelect) {
-            sroSelect.innerHTML = '<option value="">Select SRO Item Serial No (if applicable)</option>';
-            sroSelect.disabled = true;
+          // Reset SRO dropdowns if 18% or no selection
+          const sroScheduleSelect = document.getElementById(`sroSchedule_${itemId}`);
+          const sroItemSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
+          if (sroScheduleSelect) {
+            sroScheduleSelect.innerHTML = '<option value="">Select SRO Schedule</option>';
+            sroScheduleSelect.disabled = true;
+          }
+          if (sroItemSelect) {
+            sroItemSelect.innerHTML = '<option value="">Select SRO Item Serial No</option>';
+            sroItemSelect.disabled = true;
           }
         }
       });
@@ -1319,36 +1375,94 @@ function calculateSalesTax(itemId) {
  * Fetch SRO Schedules from FBR API based on Rate ID
  */
 async function fetchSroSchedules(rateId, itemId) {
-  const sroSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
-  if (!sroSelect) return;
+  const sroScheduleSelect = document.getElementById(`sroSchedule_${itemId}`);
+  const sroItemSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
 
-  sroSelect.disabled = true;
-  sroSelect.innerHTML = '<option value="">Loading SRO options...</option>';
+  if (!sroScheduleSelect) return;
+
+  sroScheduleSelect.disabled = true;
+  sroScheduleSelect.innerHTML = '<option value="">Loading SRO schedules...</option>';
+
+  if (sroItemSelect) {
+    sroItemSelect.disabled = true;
+    sroItemSelect.innerHTML = '<option value="">Select SRO Item Serial No</option>';
+  }
 
   try {
     const response = await fetch(`/api/invoice/sro-schedules?rateId=${encodeURIComponent(rateId)}`);
     const result = await response.json();
 
     if (result.success && result.data && result.data.length > 0) {
-      sroSelect.innerHTML = '<option value="">Select SRO Item Serial No</option>';
+      sroScheduleSelect.innerHTML = '<option value="">Select SRO Schedule</option>';
       result.data.forEach(sro => {
         const option = document.createElement('option');
-        option.value = sro.serNo;
-        option.textContent = `${sro.srO_DESC} (Serial: ${sro.serNo})`;
+        option.value = sro.srO_ID;
+        option.textContent = sro.srO_DESC;
         option.dataset.sroId = sro.srO_ID;
         option.dataset.desc = sro.srO_DESC;
-        sroSelect.appendChild(option);
+        option.dataset.serNo = sro.serNo;
+        sroScheduleSelect.appendChild(option);
       });
-      sroSelect.disabled = false;
-      showToast(`✓ Loaded ${result.data.length} SRO option(s)`, 'success');
+      sroScheduleSelect.disabled = false;
+
+      // Handle schedule selection
+      sroScheduleSelect.addEventListener('change', () => {
+        const sroId = sroScheduleSelect.value;
+        if (sroId) {
+          fetchSroItems(sroId, itemId);
+        } else {
+          if (sroItemSelect) {
+            sroItemSelect.disabled = true;
+            sroItemSelect.innerHTML = '<option value="">Select SRO Item Serial No</option>';
+          }
+        }
+      });
+
+      showToast(`✓ Loaded ${result.data.length} SRO schedule(s)`, 'success');
     } else {
-      sroSelect.innerHTML = '<option value="">No SROs available for this rate</option>';
+      sroScheduleSelect.innerHTML = '<option value="">No SROs available for this rate</option>';
       showToast('No SRO schedules found for this tax rate.', 'info');
     }
   } catch (error) {
     console.error('Error fetching SRO schedules:', error);
-    sroSelect.innerHTML = '<option value="">Error loading SROs</option>';
+    sroScheduleSelect.innerHTML = '<option value="">Error loading SROs</option>';
     showToast('Failed to fetch SRO schedules.', 'error');
+  }
+}
+
+/**
+ * Fetch SRO Items from FBR API based on SRO ID
+ */
+async function fetchSroItems(sroId, itemId) {
+  const sroItemSelect = document.getElementById(`sroItemSerialNo_${itemId}`);
+  if (!sroItemSelect) return;
+
+  sroItemSelect.disabled = true;
+  sroItemSelect.innerHTML = '<option value="">Loading items...</option>';
+
+  try {
+    const response = await fetch(`/api/invoice/sro-items?sro_id=${encodeURIComponent(sroId)}`);
+    const result = await response.json();
+
+    if (result.success && result.data && result.data.length > 0) {
+      sroItemSelect.innerHTML = '<option value="">Select SRO Item Serial No</option>';
+      result.data.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.srO_ITEM_ID;
+        option.textContent = item.srO_ITEM_DESC;
+        option.dataset.itemId = item.srO_ITEM_ID;
+        sroItemSelect.appendChild(option);
+      });
+      sroItemSelect.disabled = false;
+      showToast(`✓ Loaded ${result.data.length} SRO item(s)`, 'success');
+    } else {
+      sroItemSelect.innerHTML = '<option value="">No items available for this SRO</option>';
+      showToast('No SRO items found for this schedule.', 'info');
+    }
+  } catch (error) {
+    console.error('Error fetching SRO items:', error);
+    sroItemSelect.innerHTML = '<option value="">Error loading items</option>';
+    showToast('Failed to fetch SRO items.', 'error');
   }
 }
 
