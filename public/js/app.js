@@ -1098,7 +1098,6 @@ function validateFormSubmission() {
 // Run validation and automatic fetches on page load
 document.addEventListener('DOMContentLoaded', () => {
   validateFormSubmission();
-  fetchItemCodes();
 });
 
 // ============================================
