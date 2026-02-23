@@ -216,7 +216,14 @@ class DataTransformer {
 
             const fedPayable = parseFloat(item.fedPayable || 0);
             const furtherTax = parseFloat(item.furtherTax || 0);
-            const extraTax = item.extraTax === null ? null : parseFloat(item.extraTax);
+            let extraTax;
+            console.log(invoiceData.scenarioId);
+            if (invoiceData.scenarioId === "SN028") {
+                extraTax = item.extraTax === null ? null : parseFloat(item.extraTax);
+                extraTax = "";
+            } else {
+                extraTax = parseFloat(item.extraTax || 0);
+            }
             const salesTaxWithheldAtSource = parseFloat(item.salesTaxWithheld || 0);
 
             // Calculate total values (Sum of ValueExcl + Taxes)
