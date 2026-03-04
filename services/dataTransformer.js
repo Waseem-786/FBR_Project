@@ -72,31 +72,6 @@ class DataTransformer {
     mapInvoiceType(fkart) {
         return invoiceTypeMapping[fkart] || fkart || 'Sale Invoice';
     }
-
-    /**
-     * Map UOM
-     */
-    mapUOM(vrkme, gewei) {
-        // Priority: check gewei first
-        if (gewei === 'OZ') return 'Liter';
-        if (gewei === 'MND' || gewei === 'KG') return 'KG';
-
-        // List of valid FBR UOM values that should be preserved as-is
-        const validFBRUOMs = [
-            'Liter', 'KG', 'Pieces', 'Square Metre', 'Cubic Metre', 'Meter',
-            'Gram', 'Kilogram', 'Ton', 'Box', 'Carton', 'Dozen', 'Pack',
-            'Packet', 'Set', 'Unit', 'Bottle', 'Can', 'Bag', 'Each'
-        ];
-
-        // If the input is already a valid FBR UOM, preserve it
-        if (validFBRUOMs.includes(vrkme)) {
-            return vrkme;
-        }
-
-        // Otherwise, try to map it using the mapping table
-        return uomMapping[vrkme] || 'Pieces';
-    }
-
     /**
      * Calculate sales tax
      */
@@ -184,13 +159,8 @@ class DataTransformer {
 
         // Process items
         const processedItems = items.map(item => {
-            const uom = this.mapUOM(item.uom, item.weightUnit);
+            const uom = item.uom;
             let quantity = parseFloat(item.quantity);
-
-            // Calculate quantity in liters if applicable
-            if (uom === 'Liter' && item.volumePerUnit) {
-                quantity = this.calculateQuantityInLiters(quantity, item.volumePerUnit);
-            }
 
             // Direct pass-through of sale type, rate and SRO info from frontend
             const saleType = item.saleTypeDescription || '';
