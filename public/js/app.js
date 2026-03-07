@@ -88,7 +88,6 @@ function generateInvoiceNumber() {
 function updateInvoiceCounter(invoiceNumber) {
   try {
     // Extract date and sequence from invoice number
-    const match = invoiceNumber.match(/INV-(\d{8})-(\d{4})/);
     if (match) {
       const datePrefix = match[1];
       const sequence = parseInt(match[2], 10);
@@ -329,17 +328,24 @@ function removeLineItem(itemId) {
 }
 
 /**
- * Reset form
+ * Core logic to reset the form fields and items
+ */
+function performReset() {
+  invoiceForm.reset();
+  itemsContainer.innerHTML = '';
+  itemCount = 0;
+  addLineItem();
+  responseSection.classList.add('hidden');
+  document.getElementById('invoiceDate').valueAsDate = new Date();
+  generateInvoiceNumber(); // Regenerate invoice number
+}
+
+/**
+ * Reset form with confirmation
  */
 function resetForm() {
   if (confirm('Are you sure you want to reset the form?')) {
-    invoiceForm.reset();
-    itemsContainer.innerHTML = '';
-    itemCount = 0;
-    addLineItem();
-    responseSection.classList.add('hidden');
-    document.getElementById('invoiceDate').valueAsDate = new Date();
-    generateInvoiceNumber(); // Regenerate invoice number
+    performReset();
     showToast('Form reset successfully', 'info');
   }
 }
@@ -381,6 +387,11 @@ async function handleSubmit(e) {
     if (result.success) {
       updateStatus('Invoice Generated', 'success');
       showToast(`FBR Invoice: ${result.data.fbrInvoiceNumber}`, 'success');
+
+      // Reset form fields after successful generation
+      setTimeout(() => {
+        performReset();
+      }, 2000); // Small delay so user can see the status change
     } else {
       updateStatus('Generation Failed', 'error');
       showToast(result.message || 'Failed to generate invoice', 'error');
@@ -405,6 +416,7 @@ async function handleSubmit(e) {
  */
 function collectFormData(formData) {
   const data = {
+    invoiceNumber: formData.get('invoiceNumber'),
     invoiceType: formData.get('invoiceType'),
     invoiceDate: formData.get('invoiceDate'),
     invoiceRefNo: formData.get('referenceInvoiceNo') || '',
@@ -831,7 +843,7 @@ function displayDetailModal(data) {
     ` : ''}
 
     <div class="detail-section" style="border-top: 1px solid #eee; padding-top: 20px; text-align: right;">
-      <a href="/api/invoice/${request.id}/pdf" target="_blank" class="btn btn-primary">
+      <a href="/api/invoice/${data.id}/pdf" target="_blank" class="btn btn-primary">
         <span>📄</span> Download PDF Invoice
       </a>
     </div>
